@@ -106,20 +106,23 @@ main{max-width:1180px}
 <body>
 <header><div class="eyebrow">Proyecto hogar · Lima</div><h1>Búsqueda de departamento</h1><p>Surco o San Borja · cerca del Jockey Plaza · para dos personas y una gata. Un solo lugar para comparar opciones, registrar consultas y preparar visitas.</p></header>
 <main>
-<div class="topbar"><div class="muted">Comparación de anuncios, costos y notas posteriores a cada visita.</div><div class="toolbar"><button class="secondary" onclick="exportData()">Exportar respaldo</button><button class="secondary" onclick="document.getElementById('importFile').click()">Importar respaldo</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></div>
+<div class="topbar"><div><div class="muted">Comparación de anuncios, costos y notas posteriores a cada visita.</div><div id="syncStatus" class="note" role="status">Preparando conexión compartida…</div></div><div class="toolbar"><button class="secondary" onclick="syncNow()">Sincronizar</button><button class="secondary" onclick="exportData()">Exportar respaldo</button><button class="secondary" onclick="document.getElementById('importFile').click()">Importar respaldo</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></div>
 <section class="grid stats">
 <div class="stat"><small>Opciones registradas</small><strong id="sTotal">0</strong></div><div class="stat"><small>Consultas pendientes</small><strong id="sPending">0</strong></div><div class="stat"><small>Visitas coordinadas</small><strong id="sVisits">0</strong></div><div class="stat"><small>Precio promedio / m²</small><strong id="sAvg">—</strong></div>
 </section>
 <section class="panel overview-panel">
 <h2>Comparativo general de departamentos</h2>
 <p class="muted overview-intro">Toda la información esencial en una sola vista. Selecciona cualquier opción para abrir su ficha completa y registrar notas.</p>
-<div class="toolbar"><input id="search" placeholder="Buscar por zona, dirección..." oninput="render()"><select id="filterStatus" onchange="render()"><option value="">Todos los estados</option><option>Por consultar</option><option>Consulta enviada</option><option>Esperando respuesta</option><option>Pendiente de agendar visita</option><option>Visita coordinada</option><option>Visitado</option><option>Preseleccionado</option><option>Descartado</option></select><select id="sort" onchange="render()"><option value="new">Más recientes</option><option value="price">Menor alquiler</option><option value="sqm">Menor precio / m²</option><option value="score">Mejor costo / beneficio</option></select></div>
+<div class="toolbar"><input id="search" placeholder="Buscar por zona, dirección..." oninput="render()"><select id="filterStatus" onchange="render()"><option value="">Todos los estados</option><option>Por consultar</option><option>Consulta enviada</option><option>Esperando respuesta</option><option>Pendiente de agendar visita</option><option>Visita coordinada</option><option>Visitado</option><option>Preseleccionado</option><option>Descartado</option></select><select id="sort" onchange="render()"><option value="new">Más recientes</option><option value="price">Menor alquiler</option><option value="sqm">Menor precio / m²</option><option value="score">Mejor costo / beneficio</option><option value="visit">Próxima visita</option></select></div>
 <div class="cards" id="cards"><div class="empty">Cargando departamentos…</div></div>
 <div class="note overview-note">El orden costo/beneficio es orientativo: considera dormitorios, metraje, alquiler por m², cochera, cercanía al Jockey y costo mensual conocido. La aceptación expresa de la gata, mantenimiento real, distribución y estado del inmueble pueden cambiar la evaluación.</div>
 </section>
-<div class="footer">Versión de trabajo: los datos todavía se guardan localmente en este navegador. Para que ambos puedan editar y ver cambios en tiempo real, falta conectar una base de datos compartida (Supabase) y publicar el sitio.</div>
+<div class="footer">Los datos se guardan en Google Sheets y se sincronizan entre dispositivos. La actualización automática consulta cambios cada minuto; también puedes usar el botón Sincronizar.</div>
 </main>
 <script>
+// CONFIGURACIÓN: reemplaza estos dos valores antes de publicar en GitHub.
+const APPS_SCRIPT_URL = 'PEGA_AQUI_LA_URL_WEB_APP_TERMINADA_EN_EXEC';
+const ACCESS_TOKEN = 'PEGA_AQUI_LA_MISMA_CLAVE_DE_APPS_SCRIPT';
 const starter=[{
 id:'depa-001',url:'https://www.adondevivir.com/propiedades/clasificado/alclapin-departamento-de-estreno-en-alquiler-frente-al-parque-151473705.html',
 name:'Departamento de estreno frente al Parque San Borja Sur',
@@ -242,7 +245,50 @@ const val=id=>document.getElementById(id).value;
 const num=v=>Number(v)||0;
 const money=v=>v?new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN',maximumFractionDigits:0}).format(v):'—';
 const sqm=p=>p.area>0&&p.rent>0?p.rent/p.area:0;
-function persist(){_ls.set('depasSurcoSanBorja',JSON.stringify(properties));render()}
+let syncTimer=null, syncing=false, lastLocalChange=0;
+function setSyncStatus(message){const el=document.getElementById('syncStatus');if(el)el.textContent=message;}
+function persist(){_ls.set('depasSurcoSanBorja',JSON.stringify(properties));render();lastLocalChange=Date.now();clearTimeout(syncTimer);syncTimer=setTimeout(()=>saveSharedData(),700)}
+function validConnection(){return APPS_SCRIPT_URL.startsWith('https://script.google.com/macros/s/')&&APPS_SCRIPT_URL.endsWith('/exec')&&!ACCESS_TOKEN.startsWith('PEGA_AQUI');}
+function readSharedData(){return new Promise((resolve,reject)=>{
+ if(!validConnection())return reject(new Error('Falta configurar la URL y la clave de Apps Script.'));
+ const callback='depasCallback_'+Date.now()+'_'+Math.floor(Math.random()*100000);
+ const script=document.createElement('script');let done=false;
+ const finish=(fn,value)=>{if(done)return;done=true;clearTimeout(timer);delete window[callback];script.remove();fn(value)};
+ window[callback]=data=>finish(resolve,data);
+ script.onerror=()=>finish(reject,new Error('No se pudo conectar con Google Sheets.'));
+ const timer=setTimeout(()=>finish(reject,new Error('Tiempo de espera agotado al leer Google Sheets.')),15000);
+ script.src=APPS_SCRIPT_URL+'?callback='+callback+'&token='+encodeURIComponent(ACCESS_TOKEN)+'&t='+Date.now();document.head.appendChild(script);
+ });}
+async function saveSharedData(){
+ if(!validConnection()){setSyncStatus('Conexión pendiente: falta configurar Apps Script.');return;}
+ if(syncing)return;syncing=true;setSyncStatus('Guardando cambios compartidos…');
+ try{
+  const body=new URLSearchParams();body.set('payload',JSON.stringify({action:'save',token:ACCESS_TOKEN,records:properties}));
+  await fetch(APPS_SCRIPT_URL,{method:'POST',mode:'no-cors',body});
+  // La respuesta no es legible en modo no-cors; verificamos leyendo nuevamente.
+  await new Promise(r=>setTimeout(r,1200));
+  const check=await readSharedData();
+  if(check.ok&&check.records.length===properties.length)setSyncStatus('Sincronizado con Google Sheets · '+new Date().toLocaleTimeString('es-PE'));
+  else setSyncStatus('Se envió el guardado, pero no se pudo confirmar. Pulsa Sincronizar.');
+ }catch(err){setSyncStatus('No se pudo sincronizar: '+err.message);}
+ finally{syncing=false;}
+}
+async function syncNow(){
+ try{
+  setSyncStatus('Consultando Google Sheets…');
+  const data=await readSharedData();if(!data.ok)throw new Error(data.error||'Respuesta no válida.');
+  if(data.records.length){properties=data.records;_ls.set('depasSurcoSanBorja',JSON.stringify(properties));render();setSyncStatus('Datos compartidos actualizados · '+new Date().toLocaleTimeString('es-PE'));}
+  else {await saveSharedData();}
+ }catch(err){setSyncStatus('No se pudo conectar: '+err.message);}
+}
+async function initializeSharedData(){
+ render();if(!validConnection()){setSyncStatus('Falta configurar la URL /exec y la clave de Apps Script en el código.');return;}
+ try{const data=await readSharedData();if(!data.ok)throw new Error(data.error||'No se pudo leer la hoja.');
+  if(data.records.length){properties=data.records;_ls.set('depasSurcoSanBorja',JSON.stringify(properties));render();setSyncStatus('Conectado a la lista compartida.');}
+  else{setSyncStatus('La hoja está vacía. Subiendo las opciones iniciales…');await saveSharedData();}
+ }catch(err){setSyncStatus('Error de conexión: '+err.message);}
+}
+
 function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
 function deleteProperty(id){properties=properties.filter(p=>p.id!==id);persist()}
 function statusClass(s){return s==='Visitado'||s==='Preseleccionado'?'visit':s==='Descartado'?'no':s==='Por consultar'?'':'pending'}
@@ -260,7 +306,7 @@ const prosCons={
 function visitLabel(p){if(p.status!=='Visita coordinada'||!p.visitDate)return 'Visita coordinada · fecha/hora por confirmar';let d=new Date(p.visitDate);if(Number.isNaN(d.getTime()))return 'Visita: '+esc(p.visitDate);return 'Visita: '+new Intl.DateTimeFormat('es-PE',{weekday:'short',day:'2-digit',month:'short'}).format(d)+' · '+new Intl.DateTimeFormat('es-PE',{hour:'numeric',minute:'2-digit',hour12:true}).format(d).replace('a. m.','a. m.').replace('p. m.','p. m.')}
 function saveVisitNote(id,value){let p=properties.find(x=>x.id===id);if(p){p.visitNotes=value;p.updated=new Date().toISOString();_ls.set('depasSurcoSanBorja',JSON.stringify(properties))}}
 function renderComparison(){}
-function render(){let q=(val('search')||'').toLowerCase(),f=val('filterStatus'),sort=val('sort');let arr=properties.filter(p=>(!f||p.status===f)&&[p.name,p.address,p.district].join(' ').toLowerCase().includes(q));if(sort==='price')arr.sort((a,b)=>(a.rent||Infinity)-(b.rent||Infinity));else if(sort==='sqm')arr.sort((a,b)=>(sqm(a)||Infinity)-(sqm(b)||Infinity));else if(sort==='score')arr.sort((a,b)=>compareScore(b)-compareScore(a));else arr.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));document.getElementById('cards').innerHTML=arr.length?arr.map(p=>`<article class="property"><div class="property-head"><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.district||'')} · ${esc(p.address||'Sin dirección')}</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="score-tag">${compareScore(p)}/100 · costo/beneficio</span><span class="pill ${statusClass(p.status)}">${esc(p.status||'Por consultar')}</span></div></div><div class="property-body"><div class="metrics"><div><small>Alquiler</small><b>${money(p.rent)}</b></div><div><small>Mantenimiento</small><b>${p.maintenance?money(p.maintenance):'Por confirmar'}</b></div><div><small>Total conocido</small><b>${money((p.rent||0)+(p.maintenance||0))}</b></div><div><small>Área</small><b>${p.area?p.area+' m²':'—'}</b></div><div><small>Precio / m²</small><b>${sqm(p)?money(sqm(p)):'—'}</b></div></div><div class="procon"><div class="pros"><b>Pros</b>${esc((prosCons[p.id]||{}).pro||'Por evaluar en la visita.')}</div><div class="cons"><b>Contras / por confirmar</b>${esc((prosCons[p.id]||{}).con||'Pendiente de validar condiciones.')}</div></div><div class="visitline">${p.status==='Visita coordinada'?'📅 <strong>'+visitLabel(p)+'</strong>':'Seguimiento: '+esc(p.status||'Por consultar')}</div><div class="overview-line"><div class="meta">${p.beds||'—'} dorm. · ${p.baths||'—'} baños · ${p.parking||0} estacionamiento(s) · ${esc(p.floor||'')}</div><div class="actions"><button onclick="openDetail('${p.id}')">Abrir detalle y anotar ↗</button><a class="source-link" href="${esc(p.url||'#')}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver anuncio original ↗</a><button class="secondary" onclick="copySummary('${p.id}')">Copiar resumen</button></div></div></div></article>`).join(''):'<div class="empty">No hay resultados con esos filtros.</div>';document.getElementById('sTotal').textContent=properties.length;document.getElementById('sPending').textContent=properties.filter(p=>['Por consultar','Consulta enviada','Esperando respuesta','Pendiente de agendar visita'].includes(p.status)).length;document.getElementById('sVisits').textContent=properties.filter(p=>p.status==='Visita coordinada').length;let rates=properties.map(sqm).filter(x=>x>0);document.getElementById('sAvg').textContent=rates.length?money(rates.reduce((a,b)=>a+b,0)/rates.length):'—';renderComparison()}
+function render(){let q=(val('search')||'').toLowerCase(),f=val('filterStatus'),sort=val('sort');let arr=properties.filter(p=>(!f||p.status===f)&&[p.name,p.address,p.district].join(' ').toLowerCase().includes(q));if(sort==='visit')arr.sort((a,b)=>{const da=a.visitDate?new Date(a.visitDate).getTime():Infinity,db=b.visitDate?new Date(b.visitDate).getTime():Infinity;return da-db});else if(sort==='price')arr.sort((a,b)=>(a.rent||Infinity)-(b.rent||Infinity));else if(sort==='sqm')arr.sort((a,b)=>(sqm(a)||Infinity)-(sqm(b)||Infinity));else if(sort==='score')arr.sort((a,b)=>compareScore(b)-compareScore(a));else arr.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));document.getElementById('cards').innerHTML=arr.length?arr.map(p=>`<article class="property"><div class="property-head"><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.district||'')} · ${esc(p.address||'Sin dirección')}</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="score-tag">${compareScore(p)}/100 · costo/beneficio</span><span class="pill ${statusClass(p.status)}">${esc(p.status||'Por consultar')}</span></div></div><div class="property-body"><div class="metrics"><div><small>Alquiler</small><b>${money(p.rent)}</b></div><div><small>Mantenimiento</small><b>${p.maintenance?money(p.maintenance):'Por confirmar'}</b></div><div><small>Total conocido</small><b>${money((p.rent||0)+(p.maintenance||0))}</b></div><div><small>Área</small><b>${p.area?p.area+' m²':'—'}</b></div><div><small>Precio / m²</small><b>${sqm(p)?money(sqm(p)):'—'}</b></div></div><div class="procon"><div class="pros"><b>Pros</b>${esc((prosCons[p.id]||{}).pro||'Por evaluar en la visita.')}</div><div class="cons"><b>Contras / por confirmar</b>${esc((prosCons[p.id]||{}).con||'Pendiente de validar condiciones.')}</div></div><div class="visitline">${p.status==='Visita coordinada'?'📅 <strong>'+visitLabel(p)+'</strong>':'Seguimiento: '+esc(p.status||'Por consultar')}</div><div class="overview-line"><div class="meta">${p.beds||'—'} dorm. · ${p.baths||'—'} baños · ${p.parking||0} estacionamiento(s) · ${esc(p.floor||'')}</div><div class="actions"><button onclick="openDetail('${p.id}')">Abrir detalle y anotar ↗</button><a class="source-link" href="${esc(p.url||'#')}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver anuncio original ↗</a><button class="secondary" onclick="copySummary('${p.id}')">Copiar resumen</button></div></div></div></article>`).join(''):'<div class="empty">No hay resultados con esos filtros.</div>';document.getElementById('sTotal').textContent=properties.length;document.getElementById('sPending').textContent=properties.filter(p=>['Por consultar','Consulta enviada','Esperando respuesta','Pendiente de agendar visita'].includes(p.status)).length;document.getElementById('sVisits').textContent=properties.filter(p=>p.status==='Visita coordinada').length;let rates=properties.map(sqm).filter(x=>x>0);document.getElementById('sAvg').textContent=rates.length?money(rates.reduce((a,b)=>a+b,0)/rates.length):'—';renderComparison()}
 function openDetail(id){
  const p=properties.find(x=>x.id===id); if(!p)return;
  let modal=document.getElementById('detailModal'); if(!modal){modal=document.createElement('div');modal.id='detailModal';modal.style.cssText='position:fixed;inset:0;background:#111827aa;z-index:9999;overflow:auto;padding:18px;';document.body.appendChild(modal);}
@@ -286,6 +332,8 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function copySummary(id){let p=properties.find(x=>x.id===id);let t=[p.name,p.district,p.address,'Alquiler: '+money(p.rent),'Mantenimiento: '+money(p.maintenance),'Área: '+(p.area||'—')+' m²','Precio/m²: '+money(sqm(p)),'Estado: '+p.status,'Contacto: '+p.contact,'Notas: '+p.notes].join('\n');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Resumen copiado')).catch(()=>toast('No se pudo copiar')):toast('No se pudo copiar')}
 function exportData(){const t=JSON.stringify(properties,null,2);try{let blob=new Blob([t],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='busqueda-departamentos-respaldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){}navigator.clipboard?.writeText(t).then(()=>toast('Respaldo copiado al portapapeles')).catch(()=>{})}
 function importData(e){let file=e.target.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(Array.isArray(d)){properties=d;persist();toast('Respaldo importado')}else toast('El archivo no tiene el formato esperado')}catch{toast('No se pudo leer el archivo')}};r.readAsText(file);e.target.value=''}
-render();
+initializeSharedData();
+// Consulta cambios de la otra persona periódicamente mientras la página está abierta.
+setInterval(()=>{if(!document.hidden&&!syncing&&validConnection())syncNow()},60000);
 </script>
 </body></html>
