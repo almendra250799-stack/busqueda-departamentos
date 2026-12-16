@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | Búsqueda de departamento</title>
+<meta name="claude:search" content="Tablero para comparar departamentos en alquiler: tarjetas con alquiler, mantenimiento, área, precio por metro cuadrado, pros y contras y estado de visita. Permite filtrar, ordenar por costo/beneficio y anotar cada visita. Diseño sobrio en azul marino, adaptado a celular.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#202632;--muted:#697386;--line:#e5e8ee;--accent:#5267a8;--accent2:#e9edfa;--green:#247653;--amber:#a66a16;--red:#b34c4c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#20283a;color:white;padding:28px max(22px,calc((100% - 1220px)/2)) 25px}
+header .eyebrow{color:#c2cbe1;text-transform:uppercase;letter-spacing:.13em;font-size:11px;font-weight:700}
+h1{font-size:27px;margin:6px 0}header p{margin:0;color:#d7ddec;max-width:760px}
+main{max-width:1220px;margin:22px auto;padding:0 18px 50px}.topbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:16px}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:white;font-weight:650;cursor:pointer;font-size:13px}
+button.secondary{background:white;color:var(--ink);border:1px solid var(--line)}button.danger{background:#fff0f0;color:var(--red);border:1px solid #f2d4d4}
+.grid{display:grid;gap:14px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}.stat,.panel,.property{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 8px #17203308}
+.stat small,.muted{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:4px}
+.layout{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.panel h2{font-size:16px;margin:0 0 13px}.panel h3{font-size:13px;margin:18px 0 8px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.toolbar input,.toolbar select{max-width:220px}
+/* Filtros y tarjetas: priorizar legibilidad en la columna de departamentos */
+.layout>.panel,.layout>.grid{min-width:0}
+.layout>.panel>.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.layout>.panel>.toolbar input{grid-column:1/-1;max-width:none}
+.layout>.panel>.toolbar select{max-width:none;width:100%}
+.cards{grid-template-columns:minmax(0,1fr);gap:12px}
+.property-head{padding:16px 18px}
+.property-body{padding:14px 18px}
+.property h3{line-height:1.3;overflow-wrap:anywhere}
+.property .meta{line-height:1.5}
+input,select,textarea{width:100%;border:1px solid #dce1e9;border-radius:8px;padding:9px 10px;background:white;color:var(--ink);font:inherit;min-width:0}
+textarea{min-height:72px;resize:vertical}label{display:block;font-size:12px;font-weight:650;color:#4e586a;margin:0 0 5px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.property{padding:0;overflow:hidden}.property-head{padding:14px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.property-body{padding:13px 15px}.property h3{margin:0;font-size:16px}.pill{display:inline-block;border-radius:30px;padding:4px 8px;background:#eef0f4;color:#505b6c;font-size:11px;font-weight:700;white-space:nowrap}.pill.visit{background:#e8f4ee;color:var(--green)}.pill.pending{background:#fff3df;color:var(--amber)}.pill.no{background:#fceeee;color:var(--red)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metrics div{background:#f7f8fa;border-radius:8px;padding:8px}.metrics small{display:block;color:var(--muted);font-size:10px}.metrics b{font-size:14px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.actions{display:flex;gap:7px;margin-top:12px}.actions button{padding:7px 10px;font-size:12px}.actions a.source-link{display:inline-flex;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:#315fc5;background:#fff;font-size:12px;font-weight:700;text-decoration:none}.actions a.source-link:hover{background:#f4f7ff}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:650}
+.note{background:#f7f8fc;border-left:3px solid var(--accent);padding:10px 12px;border-radius:6px;color:#4e586a;font-size:12px}
+.empty{border:1px dashed #cbd1dc;border-radius:12px;padding:25px;text-align:center;color:var(--muted);grid-column:1/-1}
+.footer{font-size:11px;color:var(--muted);margin-top:18px}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+@media(max-width:520px){.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:21px}header{padding:22px 18px}h1{font-size:23px}}
+
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #e7eaf0;white-space:nowrap}th{color:#657086;font-weight:650}td a{color:#315fc5;text-decoration:none;font-weight:650}.rank{font-weight:750;color:#246b52}.winner{background:#f1f7f3}.visit-notes{width:100%;min-height:88px;margin-top:8px;font:inherit;font-size:13px}.smallmuted{font-size:11px;color:#687386;margin-top:6px}
+
+/* Vista general unificada: un único bloque con resumen por inmueble */
+main{max-width:1180px}
+.overview-panel{padding:20px}
+.overview-intro{margin:-3px 0 14px}
+.overview-panel>.toolbar{display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(2,minmax(170px,.8fr));gap:9px}
+.overview-panel>.toolbar input,.overview-panel>.toolbar select{max-width:none;width:100%}
+.cards{display:grid;grid-template-columns:1fr;gap:9px}
+.property{border-radius:11px;box-shadow:none}
+.property-head{padding:12px 15px 8px;border-bottom:0;align-items:center}
+.property h3{font-size:15px;line-height:1.35}
+.property-body{padding:0 15px 13px}
+.metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:7px 0}
+.metrics div{padding:7px 9px}
+.metrics small{font-size:10px}
+.metrics b{font-size:13px}
+.overview-line{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.procon{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.procon div{border-radius:8px;padding:8px 10px;background:#f8f9fb;font-size:11px;line-height:1.4}.procon b{display:block;font-size:11px;margin-bottom:3px}.procon .pros b{color:#247653}.procon .cons b{color:#a66a16}.visitline{font-size:11px;color:#4f5d76;margin:3px 0 7px}.visitline strong{color:#202632}
+@media(max-width:520px){.procon{grid-template-columns:1fr}}
+.overview-note{margin-top:14px}
+.score-tag{font-size:11px;font-weight:750;color:var(--green);white-space:nowrap}
+.actions{margin-top:9px}
+@media(max-width:760px){.overview-panel>.toolbar{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.property-head{align-items:flex-start;flex-direction:column}}
+
+/* ===== Ajustes para celular ===== */
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#20283a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:10000;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.actions{flex-wrap:wrap}
+.metric{background:#f7f8fa;border-radius:8px;padding:8px}.metric small{display:block;color:var(--muted);font-size:11px}
+@media(max-width:600px){
+ body{font-size:15px;overflow-x:hidden}
+ header{padding:20px 16px}
+ header p{font-size:13px}
+ main{padding:0 12px 40px;margin-top:14px}
+ .topbar{flex-direction:column;align-items:stretch;gap:8px}
+ .topbar .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .overview-panel{padding:14px}
+ .overview-panel>.toolbar{grid-template-columns:1fr 1fr}
+ .overview-panel>.toolbar input{grid-column:1/-1}
+ input,select,textarea{font-size:16px;min-height:44px}
+ .property-head{padding:12px 12px 6px;gap:6px}
+ .property-body{padding:0 12px 12px}
+ .property h3{font-size:15px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metrics div:nth-child(3){grid-column:1/-1;background:#e9edfa}
+ .metrics b{font-size:15px}
+ .procon{grid-template-columns:1fr}
+ .procon div{font-size:13px}
+ .visitline{font-size:13px}
+ .overview-line{flex-direction:column;align-items:stretch}
+ .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .actions button,.actions a.source-link{min-height:44px;justify-content:center;text-align:center;font-size:13px}
+ .actions button:first-child{grid-column:1/-1}
+ .note{font-size:12px}
+ #detailModal{padding:8px!important}
+ #detailModal>div{margin:8px auto!important;padding:16px!important;border-radius:12px!important}
+ #detailModal h2{font-size:18px}
+}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Proyecto hogar · Lima</div><h1>Búsqueda de departamento</h1><p>Surco o San Borja · cerca del Jockey Plaza · para dos personas y una gata. Un solo lugar para comparar opciones, registrar consultas y preparar visitas.</p></header>
+<main>
+<div class="topbar"><div class="muted">Comparación de anuncios, costos y notas posteriores a cada visita.</div><div class="toolbar"><button class="secondary" onclick="exportData()">Exportar respaldo</button><button class="secondary" onclick="document.getElementById('importFile').click()">Importar respaldo</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></div>
+<section class="grid stats">
+<div class="stat"><small>Opciones registradas</small><strong id="sTotal">0</strong></div><div class="stat"><small>Consultas pendientes</small><strong id="sPending">0</strong></div><div class="stat"><small>Visitas coordinadas</small><strong id="sVisits">0</strong></div><div class="stat"><small>Precio promedio / m²</small><strong id="sAvg">—</strong></div>
+</section>
+<section class="panel overview-panel">
+<h2>Comparativo general de departamentos</h2>
+<p class="muted overview-intro">Toda la información esencial en una sola vista. Selecciona cualquier opción para abrir su ficha completa y registrar notas.</p>
+<div class="toolbar"><input id="search" placeholder="Buscar por zona, dirección..." oninput="render()"><select id="filterStatus" onchange="render()"><option value="">Todos los estados</option><option>Por consultar</option><option>Consulta enviada</option><option>Esperando respuesta</option><option>Pendiente de agendar visita</option><option>Visita coordinada</option><option>Visitado</option><option>Preseleccionado</option><option>Descartado</option></select><select id="sort" onchange="render()"><option value="new">Más recientes</option><option value="price">Menor alquiler</option><option value="sqm">Menor precio / m²</option><option value="score">Mejor costo / beneficio</option></select></div>
+<div class="cards" id="cards"><div class="empty">Cargando departamentos…</div></div>
+<div class="note overview-note">El orden costo/beneficio es orientativo: considera dormitorios, metraje, alquiler por m², cochera, cercanía al Jockey y costo mensual conocido. La aceptación expresa de la gata, mantenimiento real, distribución y estado del inmueble pueden cambiar la evaluación.</div>
+</section>
+<div class="footer">Versión de trabajo: los datos todavía se guardan localmente en este navegador. Para que ambos puedan editar y ver cambios en tiempo real, falta conectar una base de datos compartida (Supabase) y publicar el sitio.</div>
+</main>
+<script>
+const starter=[{
+id:'depa-001',url:'https://www.adondevivir.com/propiedades/clasificado/alclapin-departamento-de-estreno-en-alquiler-frente-al-parque-151473705.html',
+name:'Departamento de estreno frente al Parque San Borja Sur',
+district:'San Borja',
+address:'Av. San Borja Sur 985',
+rent:3250,maintenance:250,area:61.85,built:0,beds:2,baths:2,parking:1,
+status:'Pendiente de agendar visita',contactDate:'',visitDate:'',contact:'JN Asociados Inmobiliaria',
+condition:'De estreno',availability:'Por confirmar',terms:'Alquiler publicado con cifras discrepantes: listado muestra S/ 3,250, encabezado de ficha S/ 3,500 y descripción S/ 3,300. Mantenimiento S/ 250. Confirmar precio vigente; incluye estacionamiento y depósito según descripción. Aceptan mascota pequeña; confirmar condiciones para gata.',
+spaces:'61.85 m². Piso 8 de 13. 2 dormitorios con clósets, 2 baños completos, sala-comedor con balcón y vista al parque, cocina americana equipada con tablero de cuarzo, muebles altos y bajos, encimera, campana y horno. Lavandería independiente. Conexión a gas natural. 1 estacionamiento y 1 depósito de 4.5 m².',
+qualities:'Frente al Parque San Borja Sur. A 2 cuadras de Av. San Luis. Cerca del Gran Parque de la Felicidad, Boulevard de Surco y Jockey Plaza. Áreas comunes: gimnasio, zona de parrillas, SUM, coworking, recepción, lavandería común y zona de bicicletas. Servicios del edificio: ascensor, guardianía/seguridad privada, control de accesos, videovigilancia, áreas verdes, kitchenette y pozo/posee luminarias (según ficha del portal).',
+cat:'El anuncio indica que acepta mascota pequeña. Confirmar expresamente que aceptan una gata, restricciones de tamaño/peso, depósito o garantía adicional y autorización para mallas de seguridad.',
+notes:'Anuncio de Adondevivir. Precio de alquiler S/ 3,250 mensuales incluye estacionamiento y depósito. Mantenimiento S/ 250 (ficha actualizada). El anuncio presenta precios distintos: S/ 3,250 en el listado, S/ 3,500 en encabezado y S/ 3,300 en descripción; validar importe final con agente. Mantenimiento incluye agua según descripción. Pendiente contactar y agendar visita. Verificar área techada, costos de servicios, condiciones de contrato y seguridad de ventanas/balcón.',
+updated:new Date().toISOString()
+},{
+id:'depa-002',url:'https://babilonia.pe/inmueble/departamento-en-alquiler-en-santiago-de-surco-de-2-dormitorios-2-banios-56m2-area-833-usd-de-castelino-182284',
+name:'Departamento de 2 dormitorios – Av. El Derby',
+district:'Surco',
+address:'Av. El Derby, Monterrico, Santiago de Surco',
+rent:2900,maintenance:0,area:56,built:56,beds:2,baths:2,parking:1,
+floor:'4.º piso; edificio con ascensor',
+status:'Visita coordinada',contactDate:'',visitDate:'2026-12-17T08:00',contact:'Castelino / Babilonia',
+condition:'De estreno',availability:'Por confirmar',terms:'Anuncio indica S/ 2,900 sin cochera y S/ 3,300 con cochera; confirmar precio y disponibilidad.',
+spaces:'56 m² techados. 2 dormitorios, 2 baños; dormitorio principal con baño incorporado. Espacio adicional para home office. Kitchenette con cocina empotrada, horno y campana. Lavandería con terma. Se entrega con stores y luminarias.',
+qualities:'Áreas comunes: salón multiusos, terrazas y gimnasio. Ubicado en Av. El Derby, Monterrico. Edificio con ascensor.',
+cat:'No se indica en la información disponible si aceptan gatos. Preguntar expresamente y confirmar condiciones para mallas de seguridad.',
+notes:'Fuente: anuncio de Babilonia. Visita coordinada para el 17/12/2026 a las 8:00 a. m. Mantenimiento pendiente de confirmar. Verificar si cochera está disponible y si el precio de S/ 3,300 incluye alquiler más estacionamiento. Confirmar aceptación de gata, costos adicionales, contrato y área para arenero.',
+updated:new Date().toISOString()
+},{
+id:'depa-003',url:'https://babilonia.pe/inmueble/departamento-en-alquiler-en-santiago-de-surco-de-1-dormitorios-1-banios-46m2-area-800-usd-de-caramelia-inmuebles-179032',
+name:'Departamento 1 dormitorio – Jr. Aldebarán Cdra. 5',
+district:'Surco',
+address:'Jirón Aldebarán cuadra 5, Santiago de Surco',
+rent:2800,maintenance:0,area:46,built:48,beds:1,baths:1,parking:1,
+floor:'8.º piso; edificio con ascensor',
+status:'Visita coordinada',contactDate:'',visitDate:'2026-12-18T09:00',contact:'Carla Caramelia Inmuebles / Babilonia',
+condition:'Anuncio indica edificio de estreno / año 2026; confirmar antigüedad exacta',availability:'Por confirmar',
+terms:'Precio publicado S/ 2,800 (US$ 800). El anuncio muestra 1 estacionamiento; confirmar si está incluido en el alquiler.',
+spaces:'46 m² de área total y 48 m² de área techada según anuncio. 1 dormitorio, 1 baño completo y 1 medio baño. Piso 8.',
+qualities:'El portal muestra referencias a piscina, ascensores, área de parrillas, acceso a parque y kitchenette. El texto descriptivo completo de distribución y equipamiento no aparece en la ficha recuperada.',
+cat:'No se indica si aceptan gatos. Confirmar aceptación expresa, restricciones, condiciones de contrato y posibilidad de instalar mallas de seguridad.',
+notes:'Fuente: anuncio Babilonia 179032. Visita coordinada para el viernes 18/12/2026 a las 9:00 a. m. Precio S/ 2,800; USD 800. Área total 46 m², techada 48 m². 1 estacionamiento anunciado. Mantenimiento, condiciones de mascota, distribución detallada y si cochera está incluida: por confirmar.',
+updated:new Date().toISOString()
+},{
+id:'depa-004',url:'https://babilonia.pe/inmueble/departamento-en-alquiler-en-santiago-de-surco-de-1-dormitorios-1-banios-61m2-area-890-usd-de-remax-pro-155990',
+name:'Departamento 1 dormitorio con terraza – Av. El Derby 182',
+district:'Surco',
+address:'Av. El Derby 182, Santiago de Surco',
+rent:3079,maintenance:250,area:61,built:44,beds:1,baths:1,parking:0,
+floor:'2.º piso; edificio con ascensores',
+status:'Visita coordinada',contactDate:'',visitDate:'2026-12-17T15:30',contact:'Augusto López Vásquez / RE/MAX Pro',
+condition:'De estreno; edificio nuevo',availability:'Por confirmar',
+terms:'Precio vigente en ficha consultada: US$ 890 / S/ 3,079. Mantenimiento S/ 250. Cochera opcional US$ 100 adicionales.',
+spaces:'61 m² de área total y 44 m² techados. 1 dormitorio con walk-in closet, 1 baño con puerta de vidrio en ducha, sala, cocina americana equipada con frigobar, cocina, campana y horno. Lavandería con lavadora. Amplia terraza. Cortinas, luminarias y terma.',
+qualities:'A una cuadra de las avenidas El Polo, Olguín y Encalada. Áreas comunes: salas de reuniones, coworking, gimnasio, piscina, BBQ, juegos para niños y sala para bañar mascotas. Counter de recepción y seguridad.',
+cat:'El edificio tiene sala para bañar mascotas, pero confirmar expresamente que permiten gatos en el departamento y si existen restricciones o condiciones especiales.',
+notes:'Fuente: Babilonia ID 155990. Visita coordinada para jueves 17/12/2026 a las 3:30 p. m. Precio actualizado en Babilonia: S/ 3,079 (US$ 890); mantenimiento S/ 250; cochera opcional US$ 100 adicionales. Confirmar aceptación de gata y gastos/condiciones de contrato.',
+updated:new Date().toISOString()
+},{
+id:'depa-005',url:'https://babilonia.pe/inmueble/departamento-en-alquiler-en-santiago-de-surco-de-2-dormitorios-2-banios-61m2-area-1000-usd-de-remax-pro-178318',
+name:'Departamento 2 dormitorios – Ca. Los Aymaras 130',
+district:'Surco',
+address:'Ca. Los Aymaras 130, Santiago de Surco',
+rent:3460,maintenance:0,area:61,built:61,beds:2,baths:2,parking:0,
+floor:'11.º piso; edificio con ascensor',
+status:'Visita coordinada',contactDate:'',visitDate:'2026-12-17T15:30',contact:'Augusto López Vásquez / RE/MAX Pro',
+condition:'Nuevo; edificio terminado en junio de 2026',availability:'Por confirmar',
+terms:'Precio publicado US$ 1,000 / S/ 3,460. Estacionamiento opcional en sótano por US$ 100 adicionales.',
+spaces:'61 m² total y techados. 2 dormitorios; dormitorio principal con walk-in closet. 2 baños. Sala-comedor con balcón. Cocina americana con cocina, horno y campana. Gas centralizado Cálidda.',
+qualities:'A 2 cuadras de Av. El Polo y Olguín; anuncio indica 5 minutos a pie del C.C. El Polo y del Jockey Plaza. Piso 11. Recepción 24/7. Áreas comunes: gimnasio, piscina, 8 ambientes de parrillas, sala de reuniones sociales, coworking, lavandería, baño para mascotas y sala de juegos para niños.',
+cat:'El edificio cuenta con lavandería/baño para mascotas según el anuncio; confirmar expresamente que aceptan gatos dentro del departamento y condiciones para mallas de seguridad.',
+notes:'Fuente: Babilonia ID 178318. Visita coordinada para jueves 17/12/2026 a las 3:30 p. m. Precio S/ 3,460. Cochera opcional US$ 100 adicionales. Mantenimiento y aceptación expresa de gata pendientes. La visita coincide en horario con el departamento Av. El Derby 182; coordinar si se harán ambas visitas seguidas.',
+updated:new Date().toISOString()
+},{
+id:'depa-006',url:'https://www.doomos.com.pe/propiedad/moderno-depa-en-monterrico-amplio-con-cochera-y-areas-comunes-cerca-universidad-de-lima',
+name:'Moderno departamento con cochera – Manuel Olguín',
+district:'Surco',
+address:'Av. Manuel Olguín, frente al Jockey Club, Monterrico, Surco',
+rent:2700,maintenance:180,area:41,built:41,beds:1,baths:1,parking:1,
+floor:'16.º piso (publicación coincidente; confirmar)',
+status:'Pendiente de agendar visita',contactDate:'',visitDate:'',contact:'Doomos / publicación coincidente de DMayo Real Estate',
+condition:'2 años de antigüedad (publicación coincidente)',availability:'Por confirmar',
+terms:'Discrepancia de precio: Doomos publica S/ 2,700; otras publicaciones coincidentes indican S/ 2,500. Ambas indican cochera incluida y mantenimiento S/ 180. Confirmar precio vigente.',
+spaces:'41 m². 1 dormitorio amplio, 1 baño completo, sala-comedor, cocina, lavandería y escritorio. Vista a calle. 1 estacionamiento incluido.',
+qualities:'Av. Manuel Olguín, frente al Jockey Club, Monterrico. Edificio con más de 12 áreas comunes: zona de sushi, zona de pizzas, gimnasio, parque de calistenia, zona de vinos, coworking, salas comunes y áreas de entretenimiento.',
+cat:'Una publicación coincidente indica que admite mascotas, pero confirmar expresamente que aceptan una gata y cuáles son las condiciones.',
+notes:'Fuente principal Doomos, ID #390459. Publicaciones coincidentes: Adondevivir y DMayo. Precio inconsistente: S/ 2,700 en Doomos frente a S/ 2,500 en Adondevivir/Urbania/DMayo. Mantenimiento S/ 180. Piso 16 y antigüedad 2 años proceden de publicación coincidente, no de Doomos. Confirmar dirección exacta, precio vigente, piso, aceptación de gata, metraje, estacionamiento y condiciones de contrato. No hay visita agendada.',
+updated:new Date().toISOString()
+},{
+id:'depa-007',url:'https://urbania.pe/inmueble/clasificado/alclapin-alquiler-de-departamento-en-santiago-de-surco-lima-2-dormitorios-151781626?n_src=Listado&n_pos=1&n_search_id=3c5508af-5e44-4ccf-bee2-42aebb59418d',
+name:'Departamento 2 dormitorios – Av. El Derby 182 (Urbania)',district:'Surco',address:'Av. El Derby 182, Santiago de Surco',
+rent:3150,maintenance:250,area:59.6,built:59.6,beds:2,baths:2,parking:1,
+floor:'10.º piso; antigüedad publicada: 3 años',status:'Por consultar',contactDate:'',visitDate:'',contact:'Por confirmar / Urbania',
+condition:'Publicado como departamento de estreno; ficha indica 3 años de antigüedad. Confirmar con anunciante.',availability:'Por confirmar',
+terms:'Alquiler S/ 3,150; mantenimiento aproximado S/ 250. Cochera techada incluida según anuncio. Confirmar precio vigente, disponibilidad y costos adicionales.',
+spaces:'59.6 m² según descripción (ficha resumen: 59 m²). 2 dormitorios, 2 baños completos, sala-comedor con mamparas y balcón. Dormitorio principal con walk-in closet y dormitorio secundario con clóset. Cocina americana equipada con encimera, campana y horno nuevos. Lavandería independiente con terma y conexión a gas natural. 1 cochera techada.',
+qualities:'Av. El Derby 182, cerca del Jockey Plaza, El Polo, universidades y centros empresariales. Piso 10. Áreas comunes: piscina, gimnasio, zona de parrillas, coworking, salón de juegos para niños, pet station y seguridad 24/7.',
+cat:'El anuncio menciona pet station, pero no confirma que acepten gatos dentro del departamento. Consultar expresamente si permiten una gata, restricciones, depósito/garantía adicional y autorización para mallas de seguridad en balcón y ventanas.',
+notes:'Fuente: Urbania, publicación 151781626. Precio S/ 3,150 (US$ 907); mantenimiento S/ 250; total mensual conocido S/ 3,400. Área 59.6 m² en la descripción (59 m² en ficha resumida). 2 dormitorios, 2 baños, 1 estacionamiento, piso 10 y 3 años según ficha. La descripción lo llama “de estreno”, discrepancia que debe aclararse. Pendiente consultar disponibilidad, aceptación de gata y condiciones de contrato.',updated:new Date().toISOString()
+}];
+const _ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let properties=JSON.parse(_ls.get('depasSurcoSanBorja')||'null');
+if(!properties){properties=starter;_ls.set('depasSurcoSanBorja',JSON.stringify(properties));}
+else {
+let changed=false;
+// Sincroniza siempre las URL oficiales del anuncio desde la base incluida en esta versión.
+// Así se corrigen enlaces antiguos guardados previamente en localStorage.
+for (const base of starter) { const saved = properties.find(p => p.id === base.id); if (saved && saved.url !== base.url) { saved.url = base.url; changed = true; } }
+if(!properties.some(p=>p.id==='depa-001')){properties.unshift(starter[0]);changed=true;}
+if(!properties.some(p=>p.id==='depa-002')){properties.unshift(starter[1]);changed=true;}
+if(!properties.some(p=>p.id==='depa-003')){properties.unshift(starter[2]);changed=true;}
+if(!properties.some(p=>p.id==='depa-004')){properties.unshift(starter[3]);changed=true;}
+if(!properties.some(p=>p.id==='depa-005')){properties.unshift(starter[4]);changed=true;}
+if(!properties.some(p=>p.id==='depa-006')){properties.unshift(starter[5]);changed=true;}
+if(!properties.some(p=>p.id==='depa-007')){properties.unshift(starter[6]);changed=true;}
+const manuelOlguin=properties.find(p=>p.id==='depa-006');if(manuelOlguin&&manuelOlguin.status==='Por consultar'){manuelOlguin.status='Pendiente de agendar visita';changed=true;}
+if(changed)_ls.set('depasSurcoSanBorja',JSON.stringify(properties));
+}
+
+const val=id=>document.getElementById(id).value;
+const num=v=>Number(v)||0;
+const money=v=>v?new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN',maximumFractionDigits:0}).format(v):'—';
+const sqm=p=>p.area>0&&p.rent>0?p.rent/p.area:0;
+function persist(){_ls.set('depasSurcoSanBorja',JSON.stringify(properties));render()}
+function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+function deleteProperty(id){properties=properties.filter(p=>p.id!==id);persist()}
+function statusClass(s){return s==='Visitado'||s==='Preseleccionado'?'visit':s==='Descartado'?'no':s==='Por consultar'?'':'pending'}
+function totalKnown(p){return (p.rent||0)+(p.maintenance||0)}
+function compareScore(p){let score=0;score+=p.beds>=2?35:18;score+=p.area>=60?20:p.area>=55?17:p.area>=45?13:8;let rate=sqm(p);score+=rate&&rate<=53?20:rate&&rate<=58?16:rate&&rate<=65?12:rate?7:0;score+=p.parking?8:0;score+=/Jockey|El Derby|Olguín|Monterrico/i.test((p.address||'')+' '+(p.qualities||''))?10:6;score+=p.maintenance? (totalKnown(p)<=3300?7:4):3;return score}
+const prosCons={
+'depa-001':{pro:'2 dormitorios, 2 baños, cochera y depósito; de estreno, balcón frente al parque y mantenimiento publicado de S/ 250.',con:'El anuncio muestra tres precios distintos (S/ 3,250, S/ 3,300 y S/ 3,500); confirmar el vigente. Acepta mascota pequeña, no confirma gata.'},
+'depa-002':{pro:'2 dormitorios, 2 baños y espacio home office; 56 m² techados, ascensor y áreas comunes.',con:'Mantenimiento por confirmar; cochera y precio final deben aclararse; aceptación de gata no indicada.'},
+'depa-003':{pro:'Alquiler de S/ 2,800; piso 8, ascensor y estacionamiento anunciado; piscina y parrillas referidas en el portal.',con:'Solo 1 dormitorio; ficha poco descriptiva y discrepancia entre área total (46 m²) y techada (48 m²); mantenimiento y gata por confirmar.'},
+'depa-004':{pro:'61 m² totales, amplia terraza, walk-in closet, cocina equipada y amoblado; coworking, piscina y sala para bañar mascotas.',con:'Solo 1 dormitorio y 44 m² techados; alquiler actualizado a S/ 3,079, mantenimiento S/ 250 y cochera opcional US$ 100; aceptación de gata por confirmar.'},
+'depa-005':{pro:'2 dormitorios, 2 baños, 61 m² y balcón; muy cerca del Jockey Plaza, recepción 24/7 y varias áreas comunes.',con:'Alquiler más alto (S/ 3,460); cochera cuesta extra y mantenimiento/aceptación de gata están por confirmar.'},
+'depa-006':{pro:'S/ 2,700 publicado (S/ 2,500 en anuncios coincidentes), cochera incluida, mantenimiento S/ 180 y frente al Jockey Club.',con:'Solo 41 m² y 1 dormitorio; precio contradictorio entre anuncios, y aceptación expresa de gata por confirmar.'},
+'depa-007':{pro:'2 dormitorios, 2 baños, 59.6 m², balcón y cochera techada incluida; alquiler S/ 3,150 y mantenimiento S/ 250.',con:'Confirmar aceptación expresa de gata. El anuncio tiene discrepancia entre “de estreno” y 3 años de antigüedad; validar área exacta y precio vigente.'}
+};
+function visitLabel(p){if(p.status!=='Visita coordinada'||!p.visitDate)return 'Visita coordinada · fecha/hora por confirmar';let d=new Date(p.visitDate);if(Number.isNaN(d.getTime()))return 'Visita: '+esc(p.visitDate);return 'Visita: '+new Intl.DateTimeFormat('es-PE',{weekday:'short',day:'2-digit',month:'short'}).format(d)+' · '+new Intl.DateTimeFormat('es-PE',{hour:'numeric',minute:'2-digit',hour12:true}).format(d).replace('a. m.','a. m.').replace('p. m.','p. m.')}
+function saveVisitNote(id,value){let p=properties.find(x=>x.id===id);if(p){p.visitNotes=value;p.updated=new Date().toISOString();_ls.set('depasSurcoSanBorja',JSON.stringify(properties))}}
+function renderComparison(){}
+function render(){let q=(val('search')||'').toLowerCase(),f=val('filterStatus'),sort=val('sort');let arr=properties.filter(p=>(!f||p.status===f)&&[p.name,p.address,p.district].join(' ').toLowerCase().includes(q));if(sort==='price')arr.sort((a,b)=>(a.rent||Infinity)-(b.rent||Infinity));else if(sort==='sqm')arr.sort((a,b)=>(sqm(a)||Infinity)-(sqm(b)||Infinity));else if(sort==='score')arr.sort((a,b)=>compareScore(b)-compareScore(a));else arr.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));document.getElementById('cards').innerHTML=arr.length?arr.map(p=>`<article class="property"><div class="property-head"><div><h3>${esc(p.name)}</h3><div class="meta">${esc(p.district||'')} · ${esc(p.address||'Sin dirección')}</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="score-tag">${compareScore(p)}/100 · costo/beneficio</span><span class="pill ${statusClass(p.status)}">${esc(p.status||'Por consultar')}</span></div></div><div class="property-body"><div class="metrics"><div><small>Alquiler</small><b>${money(p.rent)}</b></div><div><small>Mantenimiento</small><b>${p.maintenance?money(p.maintenance):'Por confirmar'}</b></div><div><small>Total conocido</small><b>${money((p.rent||0)+(p.maintenance||0))}</b></div><div><small>Área</small><b>${p.area?p.area+' m²':'—'}</b></div><div><small>Precio / m²</small><b>${sqm(p)?money(sqm(p)):'—'}</b></div></div><div class="procon"><div class="pros"><b>Pros</b>${esc((prosCons[p.id]||{}).pro||'Por evaluar en la visita.')}</div><div class="cons"><b>Contras / por confirmar</b>${esc((prosCons[p.id]||{}).con||'Pendiente de validar condiciones.')}</div></div><div class="visitline">${p.status==='Visita coordinada'?'📅 <strong>'+visitLabel(p)+'</strong>':'Seguimiento: '+esc(p.status||'Por consultar')}</div><div class="overview-line"><div class="meta">${p.beds||'—'} dorm. · ${p.baths||'—'} baños · ${p.parking||0} estacionamiento(s) · ${esc(p.floor||'')}</div><div class="actions"><button onclick="openDetail('${p.id}')">Abrir detalle y anotar ↗</button><a class="source-link" href="${esc(p.url||'#')}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver anuncio original ↗</a><button class="secondary" onclick="copySummary('${p.id}')">Copiar resumen</button></div></div></div></article>`).join(''):'<div class="empty">No hay resultados con esos filtros.</div>';document.getElementById('sTotal').textContent=properties.length;document.getElementById('sPending').textContent=properties.filter(p=>['Por consultar','Consulta enviada','Esperando respuesta','Pendiente de agendar visita'].includes(p.status)).length;document.getElementById('sVisits').textContent=properties.filter(p=>p.status==='Visita coordinada').length;let rates=properties.map(sqm).filter(x=>x>0);document.getElementById('sAvg').textContent=rates.length?money(rates.reduce((a,b)=>a+b,0)/rates.length):'—';renderComparison()}
+function openDetail(id){
+ const p=properties.find(x=>x.id===id); if(!p)return;
+ let modal=document.getElementById('detailModal'); if(!modal){modal=document.createElement('div');modal.id='detailModal';modal.style.cssText='position:fixed;inset:0;background:#111827aa;z-index:9999;overflow:auto;padding:18px;';document.body.appendChild(modal);}
+ modal.innerHTML=`<div style="max-width:760px;margin:20px auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 15px 50px #0004;color:#202632">
+ <div style="display:flex;justify-content:space-between;gap:12px;align-items:start"><div><small style="color:#667085">FICHA Y AGENDA DE VISITA</small><h2 style="margin:6px 0 4px">${esc(p.name)}</h2><div style="color:#667085">${esc(p.district)} · ${esc(p.address)}</div></div><button type="button" onclick="document.getElementById('detailModal').remove()" style="margin:0;background:#eef0f4;color:#202632">Cerrar ✕</button></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin:18px 0"><div class="metric"><small>Alquiler</small><b>${money(p.rent)}</b></div><div class="metric"><small>Mantenimiento</small><b>${p.maintenance?money(p.maintenance):'Por confirmar'}</b></div><div class="metric"><small>Área</small><b>${p.area||'—'} m²</b></div></div>
+ <p><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Abrir anuncio original ↗</a></p>
+ <label for="editStatus">Estado de seguimiento</label><select id="editStatus">${['Por consultar','Consulta enviada','Esperando respuesta','Pendiente de agendar visita','Visita coordinada','Visitado','Preseleccionado','Descartado'].map(x=>`<option value="${x}" ${p.status===x?'selected':''}>${x}</option>`).join('')}</select>
+ <div style="background:#f0f5ff;border:1px solid #d6e3ff;border-radius:12px;padding:14px;margin-top:16px"><h3 style="margin:0 0 5px">Agendar o reprogramar visita</h3><p style="margin:0 0 10px;color:#536078">Selecciona el día y la hora acordados. Al guardar, el estado pasará a “Visita coordinada”.</p><label for="editVisitDate">Fecha y hora de visita</label><input id="editVisitDate" type="datetime-local" value="${esc(p.visitDate||'')}" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"></div>
+ <label for="editVisitNotes">Notas de consulta o visita</label><textarea id="editVisitNotes" style="width:100%;min-height:130px;padding:12px;border:1px solid #d0d5dd;border-radius:8px;font:inherit">${esc(p.visitNotes||'')}</textarea>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button onclick="saveDetailInline('${p.id}')">Guardar fecha, estado y notas</button><span id="editSaved" style="color:#247653"></span></div></div>`;
+}
+function saveDetailInline(id){
+ const p=properties.find(x=>x.id===id);if(!p)return;
+ const date=document.getElementById('editVisitDate').value;
+ let status=document.getElementById('editStatus').value;
+ if(date)status='Visita coordinada';else if(status==='Visita coordinada')status='Pendiente de agendar visita';
+ p.visitDate=date;p.status=status;p.visitNotes=document.getElementById('editVisitNotes').value;p.updated=new Date().toISOString();
+ persist();const msg=document.getElementById('editSaved');if(msg)msg.textContent='Guardado. La tarjeta ya refleja la nueva fecha y estado.';
+}
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function copySummary(id){let p=properties.find(x=>x.id===id);let t=[p.name,p.district,p.address,'Alquiler: '+money(p.rent),'Mantenimiento: '+money(p.maintenance),'Área: '+(p.area||'—')+' m²','Precio/m²: '+money(sqm(p)),'Estado: '+p.status,'Contacto: '+p.contact,'Notas: '+p.notes].join('\n');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Resumen copiado')).catch(()=>toast('No se pudo copiar')):toast('No se pudo copiar')}
+function exportData(){const t=JSON.stringify(properties,null,2);try{let blob=new Blob([t],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='busqueda-departamentos-respaldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){}navigator.clipboard?.writeText(t).then(()=>toast('Respaldo copiado al portapapeles')).catch(()=>{})}
+function importData(e){let file=e.target.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(Array.isArray(d)){properties=d;persist();toast('Respaldo importado')}else toast('El archivo no tiene el formato esperado')}catch{toast('No se pudo leer el archivo')}};r.readAsText(file);e.target.value=''}
+render();
+</script>
+</body></html>
